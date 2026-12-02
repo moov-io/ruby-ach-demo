@@ -19,7 +19,9 @@ jobs:
           persist-credentials: false
       - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
-          ruby-version: 4.0.10 # Not needed with a .ruby-version file
+          bundler: 2.6.9
+      - name: Check Ruby syntax
+        run: ruby -c main.rb
       - name: Testing
         run: |
           make
