@@ -1,11 +1,10 @@
-FROM ruby:4-slim
+FROM ruby:4.0.10-slim
 
-# throw errors if Gemfile has been modified since Gemfile.lock
 WORKDIR /usr/src/app
 
 COPY Gemfile Gemfile.lock ./
-RUN gem install bundler && bundle install
+RUN gem install bundler -v 2.6.9 && bundle install
 
 COPY . .
 
-ENTRYPOINT ruby ./main.rb
+ENTRYPOINT ["ruby", "./main.rb"]
