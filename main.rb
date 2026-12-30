@@ -10,6 +10,8 @@ require "rainbow"
 require "securerandom"
 require "uri"
 
+$stdout.sync = true
+
 VERSION = File.read(File.expand_path("version", __dir__)).strip
 ACH_URL = (ENV["ACH_URL"] || "http://localhost:8080").sub(/\/+\z/, "")
 OUTPUT_PATH = ENV["OUTPUT_PATH"] || File.expand_path("payroll.ach", __dir__)
@@ -55,6 +57,8 @@ def main
   validate_file(file_id)
 end
 
+# The next weekday can be a Federal Reserve holiday.
+# This method does not skip those holidays.
 def next_weekday(date)
   nxt = date + 1
   nxt += 1 while nxt.saturday? || nxt.sunday?
@@ -63,7 +67,8 @@ end
 
 def ping_ach
   last_error = nil
-  30.times do
+  attempts = 30
+  attempts.times do |index|
     begin
       resp = request("GET", "/ping")
       return if resp.body.to_s.include?("PONG")
@@ -72,7 +77,9 @@ def ping_ach
     rescue StandardError => e
       last_error = e.message
     end
-    sleep 0.5
+    attempt = index + 1
+    puts "ACH ping retry %d/%d: %s" % [attempt, attempts, last_error]
+    sleep 0.5 if attempt < attempts
   end
   abort_red("Problem connecting to ACH service at %s/ping: %s" % [ACH_URL, last_error])
 end
@@ -205,7 +212,16 @@ def request(method, path, body: nil)
     req["Content-Type"] = "application/json"
     req.body = body
   end
-  Net::HTTP.start(uri.hostname, uri.port, use_ssl: uri.scheme == "https") do |http|
+  # Set the timeouts before the connection opens. max_retries is 0 so a GET
+  # does not wait in silence for a second read timeout.
+  Net::HTTP.start(
+    uri.hostname,
+    uri.port,
+    use_ssl: uri.scheme == "https",
+    open_timeout: 5,
+    read_timeout: 30,
+    max_retries: 0,
+  ) do |http|
     http.request(req)
   end
 rescue StandardError => e

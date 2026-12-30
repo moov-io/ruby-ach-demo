@@ -13,6 +13,10 @@ services:
       start_period: 3s
 
   demo:
+    # Same tag as `make build`, so `make run` reuses that image.
+    image: moov/ruby-ach-demo:latest
+    # Do not pull this tag from Docker Hub. Build it when it is missing.
+    pull_policy: never
     build: .
     depends_on:
       ach:

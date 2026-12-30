@@ -21,13 +21,22 @@ If you need a full stack service that sends ACH files to your bank, see [achgate
 
 ## Prerequisites
 
-Install these tools before you run the sample:
+Port 8080 must be free.
+The ACH API listens on port 8080.
 
-- [Ruby](https://www.ruby-lang.org/) matching the version in `.ruby-version` (4.0.10), and [Bundler](https://bundler.io/) 2.6.9
-- The Moov ACH HTTP API, either:
-  - [Docker](https://docs.docker.com/get-docker/) and the `moov/ach:v1.69.1` image, or
-  - the `ach` server binary from the [moov-io/ach v1.69.1 release](https://github.com/moov-io/ach/releases/tag/v1.69.1)
-- [Docker Compose](https://docs.docker.com/compose/) v2, if you use the Compose path in this README
+### Docker Compose
+
+The Compose path needs [Docker](https://docs.docker.com/get-docker/) with [Compose](https://docs.docker.com/compose/) v2.
+
+### Ruby
+
+Install these tools for the Ruby path:
+
+- [Ruby](https://www.ruby-lang.org/) at the version in `.ruby-version` (4.1.0)
+- [Bundler](https://bundler.io/) 2.6.9
+- The Moov ACH HTTP API. Use one of these sources:
+  - [Docker](https://docs.docker.com/get-docker/) and the `moov/ach:v1.72.3` image
+  - the `ach` server binary from the [moov-io/ach v1.72.3 release](https://github.com/moov-io/ach/releases/tag/v1.72.3)
 
 ## Run with Ruby
 
@@ -48,7 +57,7 @@ Install these tools before you run the sample:
 3. Start the ACH API in one terminal:
 
    ```
-   docker run --rm -p 8080:8080 moov/ach:v1.69.1
+   docker run --rm -p 8080:8080 moov/ach:v1.72.3
    ```
 
    Or run the `ach` server binary and listen on port 8080:
@@ -67,37 +76,103 @@ Install these tools before you run the sample:
 
 ## Run with Docker Compose
 
-From the project directory:
+Use these steps when the ACH API must stay up after the sample exits.
+Get the file from the API after the sample exits.
 
-```
-docker compose up --build --abort-on-container-exit
-```
+1. Go to the project directory.
 
-Compose builds the sample image, starts the ACH API, waits until `GET /ping` succeeds, and then runs the sample. In Compose, the sample uses `ACH_URL=http://ach:8080`.
+2. Build the images before the first run:
 
-You can also run `make && make run`. `make` builds the sample image locally. `make run` starts the same Compose path.
+   ```
+   docker compose build
+   ```
+
+   Compose tags the sample image `moov/ruby-ach-demo:latest`.
+   Compose does not pull the sample image from Docker Hub.
+   If the sample image is missing, Compose builds it.
+   Build the images again after you change a Dockerfile or `main.rb`.
+
+3. Start the ACH API and keep it running:
+
+   ```
+   docker compose up -d ach
+   ```
+
+   The ACH API stays running in the background. The next step waits until `GET /ping` succeeds.
+
+4. Run the sample:
+
+   ```
+   docker compose run --rm demo
+   ```
+
+   The sample uses `ACH_URL=http://ach:8080`.
+   The sample writes the NACHA file to `/output/payroll.ach`.
+   Compose mounts the project directory at `/output`.
+   On the host, the file is `payroll.ach` in the project directory.
+
+5. Get the file from the API.
+   Copy the file ID from the sample output.
+   Replace `FILE_ID` in this command:
+
+   ```
+   curl http://localhost:8080/files/FILE_ID/contents
+   ```
+
+   List files at `http://localhost:8080/files`.
+
+6. Stop the containers when you finish:
+
+   ```
+   docker compose down
+   ```
+
+   This command removes the containers.
+   The file `payroll.ach` stays in the project directory.
+
+`make` builds the sample image and tags it `moov/ruby-ach-demo:latest`.
+`make run` starts Compose and uses that image.
+`make run` does not build the sample image again.
+Compose builds the ACH image when that image is missing.
+`make run` stops the ACH API when the sample exits.
+Use steps 3 to 6 when you need the API after the sample exits.
+The flag `--abort-on-container-exit` stops the ACH API.
+After that stop, `curl` cannot call the API.
 
 ## Output
 
-A successful run prints the file ID and the path of the NACHA file, for example:
+A successful run prints the file ID and the absolute path of the NACHA file.
+Example:
 
 ```
 Moov ACH Ruby Demo (version v0.1.0-dev)
 File ea990a921f240eb71f29d80167a07755 created
-Wrote NACHA file to payroll.ach
+Wrote NACHA file to /home/user/ruby-ach-demo/payroll.ach
 File validated successfully
 ```
 
-The sample writes the NACHA file to `payroll.ach` in the project directory. Each line is a 94-character record. The file has one File Header, one PPD credit batch with three employee entries, the matching control records, and padding records so the file length is a multiple of 10.
+The sample writes the file to `OUTPUT_PATH`.
+The default value is the absolute path of `payroll.ach` in the project directory.
+Set `OUTPUT_PATH` to use a different path.
+With Docker Compose, `OUTPUT_PATH` is `/output/payroll.ach`.
+Compose mounts the project directory at `/output`.
+On the host, the file is `payroll.ach` in the project directory.
 
-You can also fetch the same file from `/files/{id}/contents`, or list files at `http://localhost:8080/files`.
+Each line is a 94-character record.
+The file has one File Header and one PPD credit batch.
+The batch has three employee entries.
+The file also has the matching control records and padding records.
+The padding records make the file length a multiple of 10.
+
+Get the same file from `/files/{id}/contents`.
+List files at `http://localhost:8080/files`.
 
 ## What the sample does
 
 1. Wait until `GET /ping` returns `PONG`.
-2. Build one PPD credit batch for three employees. The company entry description is `PAYROLL`. `effectiveEntryDate` is the next weekday after today.
+2. Build one PPD credit batch for three employees. The company entry description is `PAYROLL`. `effectiveEntryDate` is the next weekday after today. This date can fall on a Federal Reserve holiday. The sample does not move that date for a holiday. Banks do not settle ACH files on Federal Reserve holidays.
 3. `POST` the file to `/files/create`.
-4. `GET` the file contents and save them as `payroll.ach`.
+4. `GET` the file contents and write them to `OUTPUT_PATH`.
 5. `GET /files/{id}/validate` and exit with an error when the `error` field is not null.
 
 The sample sends batch and file control records with the entry count, entry hash, and debit and credit totals. `POST /files/create` recalculates those control records. To check client-supplied totals before Create, see [Control totals](https://moov-io.github.io/ach/custom-validation/#control-totals) in the custom validation documentation (`ValidateTotals`).
