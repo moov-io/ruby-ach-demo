@@ -164,6 +164,8 @@ The batch has three employee entries.
 The file also has the matching control records and padding records.
 The padding records make the file length a multiple of 10.
 
+At startup, the sample deletes the old output file. If validation fails, the sample deletes the output file. In Compose, the sample runs as the owner of the project directory, so that user owns `payroll.ach`.
+
 Get the same file from `/files/{id}/contents`.
 List files at `http://localhost:8080/files`.
 
@@ -173,7 +175,7 @@ List files at `http://localhost:8080/files`.
 2. Build one PPD credit batch for three employees. The company entry description is `PAYROLL`. `effectiveEntryDate` is the next weekday after today. This date can fall on a Federal Reserve holiday. The sample does not move that date for a holiday. Banks do not settle ACH files on Federal Reserve holidays.
 3. `POST` the file to `/files/create`.
 4. `GET` the file contents and write them to `OUTPUT_PATH`.
-5. `GET /files/{id}/validate` and exit with an error when the `error` field is not null.
+5. `GET /files/{id}/validate`. The ACH API returns `{"error":null}` for a valid file. For all other responses, delete the output file and exit with an error.
 
 The sample sends batch and file control records with the entry count, entry hash, and debit and credit totals. `POST /files/create` recalculates those control records. To check client-supplied totals before Create, see [Control totals](https://moov-io.github.io/ach/custom-validation/#control-totals) in the custom validation documentation (`ValidateTotals`).
 
