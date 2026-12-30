@@ -2,6 +2,35 @@
   "extends": [
     "config:base"
   ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Keep the Ruby version in README.md the same as .ruby-version",
+      "managerFilePatterns": [
+        "/(^|/)README\\.md$/"
+      ],
+      "matchStrings": [
+        "`\\.ruby-version` \\((?<currentValue>\\d+\\.\\d+\\.\\d+)\\)"
+      ],
+      "datasourceTemplate": "ruby-version",
+      "depNameTemplate": "ruby",
+      "versioningTemplate": "ruby"
+    },
+    {
+      "customType": "regex",
+      "description": "Keep the moov/ach tag in README.md the same as Dockerfile.ach",
+      "managerFilePatterns": [
+        "/(^|/)README\\.md$/"
+      ],
+      "matchStrings": [
+        "moov(?:-io)?/ach(?::|/)(?:releases/tag/)?(?<currentValue>v\\d+\\.\\d+\\.\\d+)",
+        "moov-io/ach (?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+) release"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "moov/ach",
+      "versioningTemplate": "docker"
+    }
+  ],
   "groupName": "all",
   "packageRules": [
     {
