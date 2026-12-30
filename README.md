@@ -90,6 +90,8 @@ File validated successfully
 
 The sample writes the NACHA file to `payroll.ach` in the project directory. Each line is a 94-character record. The file has one File Header, one PPD credit batch with three employee entries, the matching control records, and padding records so the file length is a multiple of 10.
 
+At startup, the sample deletes the old output file. If the run fails, no output file remains. In Compose, the sample runs as the owner of the project directory, so that user owns `payroll.ach`.
+
 You can also fetch the same file from `/files/{id}/contents`, or list files at `http://localhost:8080/files`.
 
 ## What the sample does
@@ -98,7 +100,7 @@ You can also fetch the same file from `/files/{id}/contents`, or list files at `
 2. Build one PPD credit batch for three employees. The company entry description is `PAYROLL`. `effectiveEntryDate` is the next weekday after today.
 3. `POST` the file to `/files/create`.
 4. `GET` the file contents and save them as `payroll.ach`.
-5. `GET /files/{id}/validate` and exit with an error when the `error` field is not null.
+5. `GET /files/{id}/validate`. The ACH API returns `{"error":null}` for a valid file. For all other responses, delete `payroll.ach` and exit with an error.
 
 The sample sends batch and file control records with the entry count, entry hash, and debit and credit totals. `POST /files/create` recalculates those control records. To check client-supplied totals before Create, see [Control totals](https://moov-io.github.io/ach/custom-validation/#control-totals) in the custom validation documentation (`ValidateTotals`).
 

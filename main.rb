@@ -46,6 +46,7 @@ ODFI_IDENTIFICATION = IMMEDIATE_ORIGIN[0, 8]
 def main
   puts Rainbow("Moov ACH Ruby Demo (version %s)" % VERSION).green
 
+  remove_output_file
   ping_ach
 
   file_id = create_payroll_file
@@ -53,6 +54,19 @@ def main
 
   write_contents(file_id)
   validate_file(file_id)
+end
+
+# Remove the output file from an earlier run, so a failed run leaves no file.
+# Do not remove a directory.
+def remove_output_file
+  if File.directory?(OUTPUT_PATH) && !File.symlink?(OUTPUT_PATH)
+    abort_red("Output path %s is a directory. Set OUTPUT_PATH to a file path." % OUTPUT_PATH)
+  end
+  File.delete(OUTPUT_PATH) if File.exist?(OUTPUT_PATH) || File.symlink?(OUTPUT_PATH)
+rescue Errno::ENOENT
+  nil
+rescue SystemCallError => e
+  abort_red("Problem removing old output file %s: %s" % [OUTPUT_PATH, e.message])
 end
 
 def next_weekday(date)
@@ -105,12 +119,28 @@ def write_contents(file_id)
 end
 
 def validate_file(file_id)
-  resp = request("GET", "/files/%s/validate" % file_id)
-  error = json_error(resp)
-  unless resp.code == "200" && error.nil?
-    abort_red("Problem validating ACH file (status: %s): %s" % [status_text(resp), error || error_detail(resp)])
+  begin
+    resp = request("GET", "/files/%s/validate" % file_id)
+  rescue StandardError => e
+    fail_validation("Problem validating ACH file: %s" % e.message)
+  end
+
+  # The ACH API returns {"error":null} when the file is valid.
+  data = parse_json(resp)
+  unless resp.code == "200" && data.is_a?(Hash) && data.key?("error") && data["error"].nil?
+    fail_validation("Problem validating ACH file (status: %s): %s" % [status_text(resp), error_detail(resp)])
   end
   puts "File validated successfully"
+end
+
+# Remove the file that this run wrote, because it did not pass validation.
+def fail_validation(message)
+  begin
+    File.delete(OUTPUT_PATH) if File.file?(OUTPUT_PATH)
+  rescue SystemCallError => e
+    puts Rainbow("Problem removing invalid output file %s: %s" % [OUTPUT_PATH, e.message]).red
+  end
+  abort_red(message)
 end
 
 def build_file(file_id)
