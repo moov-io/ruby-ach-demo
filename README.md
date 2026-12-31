@@ -35,8 +35,8 @@ Install these tools for the Ruby path:
 - [Ruby](https://www.ruby-lang.org/) at the version in `.ruby-version` (4.1.0)
 - [Bundler](https://bundler.io/) 2.6.9
 - The Moov ACH HTTP API. Use one of these sources:
-  - [Docker](https://docs.docker.com/get-docker/) and the `moov/ach:v1.72.3` image
-  - the `ach` server binary from the [moov-io/ach v1.72.3 release](https://github.com/moov-io/ach/releases/tag/v1.72.3)
+  - [Docker](https://docs.docker.com/get-docker/) and the `moov/ach:v1.72.4` image
+  - the `ach` server binary from the [moov-io/ach v1.72.4 release](https://github.com/moov-io/ach/releases/tag/v1.72.4)
 
 ## Run with Ruby
 
@@ -57,7 +57,7 @@ Install these tools for the Ruby path:
 3. Start the ACH API in one terminal:
 
    ```
-   docker run --rm -p 8080:8080 moov/ach:v1.72.3
+   docker run --rm -p 8080:8080 moov/ach:v1.72.4
    ```
 
    Or run the `ach` server binary and listen on port 8080:
